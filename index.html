@@ -61,6 +61,27 @@ function iconFeat(i){return `<svg viewBox="0 0 24 24" width="25" height="25" fil
 function classification(){let a=[0,0,0,0];for(let l of [5,7,10])if(x.lv>=l&&Number.isInteger(x.evolution[l]))a[x.evolution[l]]++;let m=Math.max(...a);return (!m?'Close-range':a.filter(v=>v===m).length>1?'Hybrid':['Juggernaut','Guardian','Utility','Symbiotic'][a.indexOf(m)])+' – Armor'}
 function featText(l,i){let d=evol[l][i][1],b=draft?2+Math.floor((draft.next-1)/4):pb();let detail={5:[`+${2*b} Force`,`+${3*b} HP / −${b} damage`,`${b} days`,` ${b} uses / +${b}`],7:['',`${3*b} Temp HP`,'',`${b} rerolls`],10:['','','','']}[l][i];return d+(detail?' · Current effect: '+detail:'')}
 function cards(l,selected,mode){return '<div class="evolgrid">'+evol[l].map(([n,d],i)=>`<button class="evolcard cat${i} ${selected===i?'chosen':''}" ${mode?`onclick="chooseFeat(${l},${i},'${mode}')"`:'disabled'}>${iconFeat(i)}<small>${cats[i]}</small><b>${n}</b><span>${featText(l,i)}</span>${selected===i?'<em class="approval">APPROVED</em>':((x.featHistory?.[l]||[]).includes(i)||(mode==='swap'&&x.evolution[l]===i))?'<em class="approval crossed">APPROVED</em><em class="revoked">REVOKED</em>':'<em class="unselected">'+(mode?'SELECT':'CLOSED')+'</em>'}</button>`).join('')+'</div>'}
+let wizardStep=0, wizardGroup=null;
+function wizardStages(){
+  const stages=['Overview'];
+  if([4,8].includes(draft.next))stages.push('Ability Score Improvement');
+  if(evol[draft.next])stages.push(draft.next);
+  if([5,7,10].some(l=>l<=x.lv&&Number.isInteger(x.evolution[l])))stages.push('Reorientation');
+  return [...stages,'Review'];
+}
+function wizardMove(delta){
+  if(!draft||![-1,1].includes(delta))return;
+  const stages=wizardStages(), stage=stages[wizardStep], next=wizardStep+delta;
+  if(next<0||next>=stages.length)return;
+  if(delta===1){
+    if(stage==='Ability Score Improvement'&&!asiValid())return;
+    if(typeof stage==='number'&&!Number.isInteger(draft.picks[stage]))return;
+  }
+  wizardStep=next;
+  wizardGroup=null;
+  wizard();
+  $('wizard').scrollTop=0;
+}
 function beginLevel(){if(x.combat||x.lv>=10)return;wizardStep=0;wizardGroup=null;draft={next:x.lv+1,picks:{...x.evolution},swap:null,asi:[0,0,0,0,0,0]};render()}
 function chooseFeat(l,i,mode){if(!draft)return;if(mode==='new')draft.picks[l]=i;else{if(draft.swap!==null&&draft.swap!==l)draft.picks[draft.swap]=x.evolution[draft.swap];draft.swap=l;draft.picks[l]=i;if(i===x.evolution[l])draft.swap=null;}render()}
 function commitLevel(){if(!draft||x.combat||draft.next!==x.lv+1)return;let n=draft.next;if([4,8].includes(n)&&!asiValid())return;if(evol[n]&&!Number.isInteger(draft.picks[n]))return;for(let l of [5,7,10])if(l<=x.lv&&!Number.isInteger(draft.picks[l]))return;x.featHistory=x.featHistory||{};for(let l of [5,7,10])if(Number.isInteger(x.evolution[l])&&x.evolution[l]!==draft.picks[l]){(x.featHistory[l]||(x.featHistory[l]=[])).push(x.evolution[l])}x.stats=x.stats.map((v,i)=>v+draft.asi[i]);x.evolution=draft.picks;x.signedLevel=n;draft=null;level(n)}
